@@ -1,2 +1,0 @@
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
-DB_FILE = "crypto.db"
