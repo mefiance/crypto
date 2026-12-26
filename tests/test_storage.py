@@ -1,14 +1,24 @@
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+import os
+
+import pytest
 
 from app.models import AnomalyResult, CorrelationResult, HistoricalCandle, PriceTick
-from app.storage import DuckDBStorage
 
 
-def test_storage_roundtrip(tmp_path: Path) -> None:
-    db_path = str(tmp_path / "test_crypto.db")
-    repo = DuckDBStorage(db_path)
+def test_storage_roundtrip() -> None:
+    db_url = os.getenv("TEST_DATABASE_URL")
+    if not db_url:
+        pytest.skip("Set TEST_DATABASE_URL to run Postgres integration tests")
+
+    from app.storage import PostgresStorage
+
+    repo = PostgresStorage(db_url)
     repo.init_db()
+
+    # Keep repeated test runs isolated and idempotent.
+    with repo._connect() as conn:
+        conn.execute("TRUNCATE TABLE prices, candles, correlations, anomalies")
 
     t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
     btc_candles = [

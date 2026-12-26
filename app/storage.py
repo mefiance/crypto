@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Protocol
 
-import duckdb
+import psycopg
 
 from app.models import AnomalyResult, CorrelationResult, HistoricalCandle, PriceTick
 
@@ -32,19 +32,16 @@ class StorageRepository(Protocol):
     def save_anomaly(self, result: AnomalyResult) -> None: ...
 
 
-class DuckDBStorage:
-    """DuckDB-backed repository. Only this module touches DuckDB or SQL."""
+class PostgresStorage:
+    """Postgres-backed repository. Only this module touches Postgres or SQL."""
 
-    def __init__(self, db_file: str) -> None:
-        self.db_file = db_file
+    def __init__(self, database_url: str) -> None:
+        self.database_url = database_url
 
     @contextmanager
-    def _connect(self) -> Iterator[duckdb.DuckDBPyConnection]:
-        conn = duckdb.connect(self.db_file)
-        try:
+    def _connect(self) -> Iterator[psycopg.Connection]:
+        with psycopg.connect(self.database_url) as conn:
             yield conn
-        finally:
-            conn.close()
 
     def init_db(self) -> None:
         with self._connect() as conn:
@@ -65,7 +62,7 @@ class DuckDBStorage:
                     exchange VARCHAR,
                     symbol VARCHAR,
                     interval VARCHAR,
-                    price DOUBLE
+                    price DOUBLE PRECISION
                 )
                 """
             )
@@ -95,7 +92,7 @@ class DuckDBStorage:
     def save_price(self, tick: PriceTick) -> None:
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO prices (timestamp, exchange, symbol, price) VALUES (?, ?, ?, ?)",
+                "INSERT INTO prices (timestamp, exchange, symbol, price) VALUES (%s, %s, %s, %s)",
                 [tick.timestamp.replace(tzinfo=None), tick.exchange, tick.symbol, tick.price],
             )
 
@@ -107,10 +104,11 @@ class DuckDBStorage:
             for c in candles
         ]
         with self._connect() as conn:
-            conn.executemany(
-                "INSERT INTO candles (timestamp, exchange, symbol, interval, price) VALUES (?, ?, ?, ?, ?)",
+            with conn.cursor() as cur:
+                cur.executemany(
+                "INSERT INTO candles (timestamp, exchange, symbol, interval, price) VALUES (%s, %s, %s, %s, %s)",
                 rows,
-            )
+                )
 
     def count_candles(self, symbol: str, exchange: str = "binance", interval: str = "1d") -> int:
         with self._connect() as conn:

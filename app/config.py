@@ -9,7 +9,7 @@ def _parse_symbols(raw: str) -> list[str]:
 @dataclass(frozen=True)
 class Settings:
     symbols: list[str]
-    db_file: str
+    database_url: str
     poll_interval_seconds: int
     historical_interval: str
     anomaly_window_days: int
@@ -20,7 +20,7 @@ class Settings:
 def load_settings() -> Settings:
     return Settings(
         symbols=_parse_symbols(os.getenv("SYMBOLS", "BTCUSDT,ETHUSDT,SOLUSDT")),
-        db_file=os.getenv("DB_FILE", "crypto.db"),
+        database_url=os.getenv("DATABASE_URL", "postgresql://crypto:cryptopass@localhost:5432/cryptodb"),
         poll_interval_seconds=int(os.getenv("POLL_INTERVAL", "5")),
         historical_interval=os.getenv("HISTORICAL_INTERVAL", "1d"),
         anomaly_window_days=int(os.getenv("ANOMALY_WINDOW_DAYS", "30")),

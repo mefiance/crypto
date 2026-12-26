@@ -12,7 +12,7 @@ from app.analytics import (
 )
 from app.config import Settings, settings
 from app.exchanges import fetch_binance_history, get_binance_prices, get_bybit_prices
-from app.storage import DuckDBStorage, StorageRepository
+from app.storage import PostgresStorage, StorageRepository
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ def run_cycle(
     repo: StorageRepository,
     cfg: Settings,
     session: requests.Session | None = None,
-) -> None:
+) -> dict[str, list[dict]]:
     print(" --- Binance Prices ---")
     binance_ticks = get_binance_prices(
         cfg.symbols,
@@ -67,7 +67,8 @@ def run_cycle(
         repo.save_price(tick)
 
     print(" --- Price Comparison ---")
-    for comp in compare_prices(binance_ticks, bybit_ticks, cfg.symbols):
+    comparisons = compare_prices(binance_ticks, bybit_ticks, cfg.symbols)
+    for comp in comparisons:
         print(
             f"{comp.symbol}: Binance ${format_value(comp.binance_price)} | "
             f"Bybit ${format_value(comp.bybit_price)} | "
@@ -75,6 +76,7 @@ def run_cycle(
         )
 
     print(" --- Correlation Analysis ---")
+    correlations = []
     for sym1, sym2 in combinations(cfg.symbols, 2):
         xs, ys = repo.get_aligned_candle_prices(
             sym1,
@@ -86,8 +88,10 @@ def run_cycle(
         if corr_result is not None:
             print(f"{sym1} vs {sym2}: {format_value(corr_result.correlation)} — {corr_result.meaning}")
             repo.save_correlation(corr_result)
+            correlations.append(corr_result)
 
     print(" --- Anomaly Detection ---")
+    anomalies = []
     for symbol in cfg.symbols:
         tick = binance_ticks.get(symbol)
         if tick is None:
@@ -107,6 +111,8 @@ def run_cycle(
         if anomaly is None:
             continue
         repo.save_anomaly(anomaly)
+        anomalies.append(anomaly)
+
         if anomaly.is_anomaly:
             print(
                 f"{symbol}: ANOMALY DETECTED — {format_value(anomaly.deviation)} "
@@ -118,11 +124,18 @@ def run_cycle(
                 f"standard deviations from {cfg.anomaly_window_days}-period average"
             )
     print("")
+    return {
+        "binance": [t.to_dict() for t in binance_ticks.values()],
+        "bybit": [t.to_dict() for t in bybit_ticks.values()],
+        "comparisons": [c.to_dict() for c in comparisons],
+        "correlations": [r.to_dict() for r in correlations],
+        "anomalies": [a.to_dict() for a in anomalies],
+    }
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-    repo = DuckDBStorage(settings.db_file)
+    repo = PostgresStorage(settings.database_url)
     repo.init_db()
 
     with requests.Session() as session:
