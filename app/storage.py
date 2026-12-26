@@ -113,7 +113,7 @@ class PostgresStorage:
     def count_candles(self, symbol: str, exchange: str = "binance", interval: str = "1d") -> int:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT COUNT(*) FROM candles WHERE symbol = ? AND exchange = ? AND interval = ?",
+                "SELECT COUNT(*) FROM candles WHERE symbol = %s AND exchange = %s AND interval = %s",
                 [symbol, exchange, interval],
             ).fetchone()
             return int(row[0]) if row is not None else 0
@@ -130,9 +130,9 @@ class PostgresStorage:
                 """
                 SELECT price
                 FROM candles
-                WHERE symbol = ? AND exchange = ? AND interval = ?
+                WHERE symbol = %s AND exchange = %s AND interval = %s
                 ORDER BY timestamp DESC
-                LIMIT ?
+                LIMIT %s
                 """,
                 [symbol, exchange, interval, limit],
             ).fetchall()
@@ -144,9 +144,9 @@ class PostgresStorage:
                 """
                 SELECT price
                 FROM prices
-                WHERE symbol = ? AND exchange = ?
+                WHERE symbol = %s AND exchange = %s
                 ORDER BY timestamp DESC
-                LIMIT ?
+                LIMIT %s
                 """,
                 [symbol, exchange, limit],
             ).fetchall()
@@ -168,10 +168,10 @@ class PostgresStorage:
                   ON a.timestamp = b.timestamp
                  AND a.exchange = b.exchange
                  AND a.interval = b.interval
-                WHERE a.symbol = ?
-                  AND b.symbol = ?
-                  AND a.exchange = ?
-                  AND a.interval = ?
+                WHERE a.symbol = %s
+                  AND b.symbol = %s
+                  AND a.exchange = %s
+                  AND a.interval = %s
                 ORDER BY a.timestamp ASC
                 """,
                 [symbol1, symbol2, exchange, interval],
@@ -186,9 +186,9 @@ class PostgresStorage:
                 JOIN prices b
                   ON a.timestamp = b.timestamp
                  AND a.exchange = b.exchange
-                WHERE a.symbol = ?
-                  AND b.symbol = ?
-                  AND a.exchange = ?
+                WHERE a.symbol = %s
+                  AND b.symbol = %s
+                  AND a.exchange = %s
                 ORDER BY a.timestamp ASC
                 """,
                 [symbol1, symbol2, exchange],
@@ -200,7 +200,7 @@ class PostgresStorage:
             conn.execute(
                 """
                 INSERT INTO correlations (timestamp, symbol1, symbol2, correlation, meaning)
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s, %s)
                 """,
                 [
                     result.timestamp.replace(tzinfo=None),
@@ -216,7 +216,7 @@ class PostgresStorage:
             conn.execute(
                 """
                 INSERT INTO anomalies (timestamp, symbol, price, deviation, status)
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s, %s)
                 """,
                 [
                     result.timestamp.replace(tzinfo=None),
