@@ -1,0 +1,6 @@
+apiVersion: v2
+name: crypto
+description: Crypto analytics web app (fastAPI, React/nginx, PostgreSQL)
+type: application
+version: 0.1.0
+appVersion: "0.3.0"

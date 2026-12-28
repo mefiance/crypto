@@ -1,0 +1,22 @@
+config:
+  symbols: "BTCUSDT,ETHUSDT,SOLUSDT"
+  pollInterval: "5"
+
+postgres:
+  image: "postgres:16-alpine"
+  user: "crypto"
+  password: "cryptopass"
+  db: "cryptodb"
+  size: "1Gi"
+
+backend:
+  image: "crypto-backend:local"
+  imagePullPolicy: "IfNotPresent"
+  replicas: 1
+  port: 8000
+
+frontend:
+  image: "crypto-frontend:local"
+  imagePullPolicy: "IfNotPresent"
+  replicas: 1
+  port: 80
