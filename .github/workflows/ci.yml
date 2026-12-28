@@ -52,9 +52,30 @@ jobs:
   docker-build:
     runs-on: ubuntu-24.04
     needs: [backend-test, frontend-build]
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-      - name: Build backend Docker image
-        run: docker build -t crypto-backend:ci .
-      - name: Build frontend Docker image
-        run: docker build -t crypto-frontend:ci ./frontend
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name=push && github.ref = 'refs/heads/master'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Frontend DOcker Image
+        run: |
+            docker build \
+            t ghcr.io/mefiance/crypto-frontend:${{ github.sha }} \
+            -t ghcr.io/mefiance/crypto-frontend:main ./frontend
+
+      - name: Push images to GHCR
+        if: github.event_name = 'push' && github.ref = refs/heads/master
+        run: |
+          docker push ghcr.io/mefiance/crypto-backend:${{ github.sha }}
+          docker push ghcr.io/mefiance/crypto-backend:main
+          docker push ghcr.io/mefiance/crypto-frontend:${{ github.sha }}
+          docker push ghcr.io/mefiance/crypto-frontend:main
