@@ -3,14 +3,15 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Response
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 import requests
 
 from app.config import settings
 from app.main import run_cycle, seed_historical_data
 from app.storage import PostgresStorage
-
+from app.metrics import WS_ACTIVE_CLIENTS
 
 class ConnectionManager:
     def __init__(self) -> None:
@@ -19,10 +20,12 @@ class ConnectionManager:
     async def connect(self, ws: WebSocket) -> None:
         await ws.accept()
         self.clients.append(ws)
+        WS_ACTIVE_CLIENTS.set(len(self.clients))
 
     def disconnect(self, ws: WebSocket) -> None:
         if ws in self.clients:
             self.clients.remove(ws)
+            WS_ACTIVE_CLIENTS.set(len(self.clients))
 
     async def broadcast(self, data: dict[str, Any]) -> None:
         for ws in list(self.clients):
@@ -70,6 +73,11 @@ app.add_middleware(
 @app.get("/healthz")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/api/snapshot")
